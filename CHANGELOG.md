@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0 — 2026-12-06
+
+Built on `@esimfly/sdk` 0.5.0. The plan facts agents need to answer customers before and after
+purchase.
+
+- `search_packages` rows carry, where the provider states them: `has_hotspot`, `apn` (only to
+  enter if data does not connect by itself), `breakout_country` / `breakout_country_code` (where
+  the eSIM's IP appears to be), `fair_usage` on unlimited plans (`{ applies, full_speed_gb,
+  period: 'day' | 'plan', speed_after }`), `activation_policy` (when validity starts), `speed`,
+  `daily_data_gb` and `notes`. Missing facts are omitted, not null, to keep rows compact.
+- `search_packages` accepts `type: 'localesim'` (Local eSIMs only); `local` includes them.
+- `list_esims` rows carry `apn`, `has_hotspot`, `breakout_country` / `breakout_country_code`,
+  `fair_usage`, `install_pin`, `sim_pin` and `phone_number` where known.
+- The `diagnose_esim` prompt also checks the eSIM's APN and fair usage policy.
+
 ## 0.2.0 — 2026-11-19
 
 Built on `@esimfly/sdk` 0.2.0.

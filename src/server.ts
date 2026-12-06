@@ -12,7 +12,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { ESIMfly, ESIMflyError, type ESIMflyConfig, type Package } from '@esimfly/sdk';
 
-export const MCP_VERSION = '0.2.0';
+export const MCP_VERSION = '0.3.0';
 const FULL_PROMPT_URL = 'https://docs.esimfly.net/llm/esimfly-api-full-prompt.txt';
 const DOCS_URL = 'https://docs.esimfly.net';
 
@@ -81,6 +81,16 @@ function compactPackage(p: Package) {
     roaming: p.roaming ?? undefined,
     countries: p.countries ? (p.countries.length > 12 ? [...p.countries.slice(0, 12), `+${p.countries.length - 12} more`] : p.countries) : undefined,
     networks: p.networks?.length ?? p.locationNetworkList?.reduce((n, l) => n + (l.operatorList?.length ?? 0), 0),
+    // Plan facts, only where the provider states them
+    speed: p.speed ?? undefined,
+    daily_data_gb: p.daily_data_gb ?? undefined,
+    activation_policy: p.activation_policy ?? undefined,
+    has_hotspot: p.has_hotspot ?? undefined,
+    apn: p.apn ?? undefined,
+    breakout_country: p.breakout_country ?? undefined,
+    breakout_country_code: p.breakout_country_code ?? undefined,
+    fair_usage: p.fair_usage ?? undefined,
+    notes: p.notes?.length ? p.notes : undefined,
   };
 }
 
@@ -120,10 +130,10 @@ export function createEsimflyMcpServer(options: EsimflyMcpOptions = {}): McpServ
     {
       title: 'Search eSIM packages',
       description:
-        'Find eSIM data packages you can sell, with your wholesale price. Filter by destination name (search), type (local / regional / global) and page. Returns compact rows; use limit up to 100.',
+        'Find eSIM data packages you can sell, with your wholesale price. Filter by destination name (search), type (local / localesim / regional / global) and page. Returns compact rows; use limit up to 100. Where the provider states them, rows also carry the plan facts to tell customers before purchase: has_hotspot (tethering allowed), apn (only to enter if data does not connect by itself), breakout_country (where the IP appears to be), fair_usage on unlimited plans ({ applies, full_speed_gb, period: day | plan, speed_after }), activation_policy (when validity starts) and notes.',
       inputSchema: {
         search: z.string().optional().describe('Country or region name, e.g. "Turkey", "Europe"'),
-        type: z.enum(['local', 'regional', 'global']).optional(),
+        type: z.enum(['local', 'localesim', 'regional', 'global']).optional().describe('local includes localesim (Local eSIMs on a local carrier profile); localesim returns only those'),
         page: z.number().int().min(1).optional(),
         limit: z.number().int().min(1).max(100).optional().describe('Default 20'),
       },
@@ -146,7 +156,7 @@ export function createEsimflyMcpServer(options: EsimflyMcpOptions = {}): McpServ
     'list_esims',
     {
       title: 'List eSIMs',
-      description: 'eSIMs on the account with status, data left and validity. Search by ICCID, package name or code; filter by status.',
+      description: 'eSIMs on the account with status, data left and validity, plus each eSIM\'s setup facts where known: apn (enter it if data does not connect by itself), has_hotspot, breakout_country, fair_usage (unlimited eSIMs), install_pin (ePIN some eSIMs ask for while installing) and sim_pin. Search by ICCID, package name or code; filter by status.',
       inputSchema: {
         search: z.string().optional(),
         status: z.enum(['all', 'NEW', 'ACTIVE', 'EXPIRED', 'CANCELLED', 'DEPLETED', 'DELETED']).optional(),
@@ -172,6 +182,15 @@ export function createEsimflyMcpServer(options: EsimflyMcpOptions = {}): McpServ
             created_at: e.created_at,
             esim_status: e.esim_status ?? null,
             profile_status: e.profile_status ?? null,
+            // Setup facts, only where known
+            phone_number: e.phone_number ?? undefined,
+            apn: e.apn ?? undefined,
+            has_hotspot: e.has_hotspot ?? undefined,
+            breakout_country: e.breakout_country ?? undefined,
+            breakout_country_code: e.breakout_country_code ?? undefined,
+            fair_usage: e.fair_usage ?? undefined,
+            install_pin: e.install_pin ?? undefined,
+            sim_pin: e.sim_pin ?? undefined,
           })),
         });
       }),
@@ -516,7 +535,8 @@ export function createEsimflyMcpServer(options: EsimflyMcpOptions = {}): McpServ
             '1. Call get_esim_usage to see status, data left and validity.',
             '2. Call get_esim_live_status: is the profile installed (profile = Enabled)? which device? which network did it last attach to?',
             '3. Call get_network_events: any is_allowed = false events (wrong network)? recent data sessions?',
-            'Then explain in plain language what is wrong (not installed / wrong network / depleted / expired / never connected) and the exact steps the customer should take (install, enable data roaming, airplane-mode toggle, manual network selection, top-up).',
+            `4. Call list_esims with search = ${iccid} for its setup facts: apn (the customer should enter it in the mobile data settings if attached but no data), fair_usage (an unlimited eSIM that is slow may simply be past its full-speed allowance), has_hotspot (tethering not supported when false).`,
+            'Then explain in plain language what is wrong (not installed / wrong network / missing APN / depleted / slowed down by fair usage / expired / never connected) and the exact steps the customer should take (install, enable data roaming, set the APN, airplane-mode toggle, manual network selection, top-up).',
           ].join('\n'),
         },
       }],

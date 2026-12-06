@@ -91,9 +91,9 @@ suspend, SMS and webhook tools are not even registered.
 
 | Tool | What it does | Mode |
 |---|---|---|
-| `search_packages` | Catalogue search by destination / type with your cost price | read |
+| `search_packages` | Catalogue search by destination / type with your cost price, plus hotspot, APN, IP breakout, fair usage and notes where stated | read |
 | `get_balance` | Account (or enterprise) balance | read |
-| `list_esims` | Your eSIMs with status, data left, validity | read |
+| `list_esims` | Your eSIMs with status, data left, validity, APN, hotspot, IP breakout, fair usage and install ePIN where known | read |
 | `get_esim_usage` | Stored usage for one eSIM (cheap) | read |
 | `get_esim_live_status` | Live status from the network: install state, last network, device, usage | read (expensive) |
 | `get_network_events` | Last 7 days of attach / data-session events, wrong-network flag | read |

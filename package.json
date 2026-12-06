@@ -1,7 +1,7 @@
 {
   "name": "@esimfly/mcp",
-  "version": "0.2.0",
-  "description": "MCP server for the eSIMfly Business API \u2014 let Claude, ChatGPT, Cursor and other AI agents search eSIM plans, check usage, diagnose connectivity and (optionally) place orders",
+  "version": "0.3.0",
+  "description": "MCP server for the eSIMfly Business API — let Claude, ChatGPT, Cursor and other AI agents search eSIM plans, check usage, diagnose connectivity and (optionally) place orders",
   "keywords": [
     "mcp",
     "model-context-protocol",
@@ -58,7 +58,7 @@
     "prepublishOnly": "npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {
-    "@esimfly/sdk": "^0.2.0",
+    "@esimfly/sdk": "^0.5.0",
     "@modelcontextprotocol/sdk": "^1.20.0",
     "zod": "^3.25.0"
   },

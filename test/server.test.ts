@@ -83,6 +83,40 @@ describe('read-only server', () => {
     expect(res.packages[1]).toMatchObject({ voice_minutes: 'unlimited', sms_count: 'unlimited', roaming: { data_gb: 15, zone: 'EU' } });
   });
 
+  it('search_packages carries plan facts where stated, and omits them where not', async () => {
+    const fair_usage = { applies: true, full_speed_gb: 3, period: 'day', speed_after: '1 Mbps' };
+    const unlimited = {
+      ...pkg, package_code: 'U1', is_unlimited: true, activation_policy: 'on_first_connection', has_hotspot: true, apn: 'plus',
+      breakout_country: 'United Kingdom', breakout_country_code: 'GB', fair_usage, notes: ['Hotspot allowed'],
+    };
+    const { client, calls } = fakeClient({
+      packages: { list: async (...args: unknown[]) => { calls.push(`packages.list:${JSON.stringify(args)}`); return { packages: [pkg, unlimited], pagination: { page: 1, limit: 20, total: 2, total_pages: 1 } }; } },
+    });
+    const mcp = await connect({ client });
+    const res = jsonOf(await mcp.callTool({ name: 'search_packages', arguments: { type: 'localesim' } }));
+    expect(calls[0]).toContain('"type":"localesim"');
+    for (const key of ['has_hotspot', 'apn', 'breakout_country', 'fair_usage', 'activation_policy', 'notes']) {
+      expect(res.packages[0]).not.toHaveProperty(key);
+    }
+    expect(res.packages[1]).toMatchObject({
+      has_hotspot: true, apn: 'plus', breakout_country: 'United Kingdom', breakout_country_code: 'GB',
+      fair_usage, activation_policy: 'on_first_connection', notes: ['Hotspot allowed'],
+    });
+  });
+
+  it('list_esims carries each eSIM\'s setup facts where known', async () => {
+    const base = { id: 1, iccid: '8948', package_name: 'Azores Unlimited 7 Days', package_code: 'U1', status: 'ACTIVE', data: {}, validity: {}, countries: ['PT'], created_at: '2026-12-01' };
+    const esim = { ...base, apn: 'internet', has_hotspot: true, breakout_country: 'United Kingdom', breakout_country_code: 'GB', fair_usage: { applies: false, full_speed_gb: null, period: null, speed_after: null }, install_pin: null };
+    const { client } = fakeClient({
+      esims: { list: async () => ({ esims: [esim, { ...base, id: 2, apn: null, has_hotspot: null, fair_usage: null }], pagination: { page: 1, limit: 20, total: 2, total_pages: 1 } }) },
+    });
+    const mcp = await connect({ client });
+    const res = jsonOf(await mcp.callTool({ name: 'list_esims', arguments: {} }));
+    expect(res.esims[0]).toMatchObject({ apn: 'internet', has_hotspot: true, breakout_country_code: 'GB', fair_usage: { applies: false } });
+    expect(res.esims[0]).not.toHaveProperty('install_pin');
+    for (const key of ['apn', 'has_hotspot', 'fair_usage', 'breakout_country']) expect(res.esims[1]).not.toHaveProperty(key);
+  });
+
   it('get_topup looks a top-up up by reference', async () => {
     const { client, calls } = fakeClient();
     const mcp = await connect({ client });
